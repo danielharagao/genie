@@ -180,3 +180,17 @@ echo ""
 echo " Check connection status:"
 echo "   curl ${API}/instances/${INSTANCE_ID}/status"
 echo ""
+
+# ---------------------------------------------------------------------------
+# Step 5: Persist generated IDs to .env
+# ---------------------------------------------------------------------------
+GENIE_ENV="$HOME/genie/.env"
+if [ -f "$GENIE_ENV" ]; then
+  # Update or append DEFAULT_INSTANCE_ID
+  if grep -q "^DEFAULT_INSTANCE_ID=" "$GENIE_ENV"; then
+    sed -i '' "s|^DEFAULT_INSTANCE_ID=.*|DEFAULT_INSTANCE_ID=${INSTANCE_ID}|" "$GENIE_ENV"
+  else
+    echo "DEFAULT_INSTANCE_ID=${INSTANCE_ID}" >> "$GENIE_ENV"
+  fi
+  echo "==> Saved DEFAULT_INSTANCE_ID to ~/genie/.env"
+fi

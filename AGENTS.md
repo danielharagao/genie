@@ -13,6 +13,10 @@ of the `text` field, like this:
 > Also track the `msg:<id>` from the routing header — if you already replied to that message ID
 > in this session, skip it silently.
 
+> ⚠️ **GROUP MESSAGE RULE**: Messages with `type:group` in the routing header are WhatsApp/Telegram
+> group messages. **Only respond if you are explicitly mentioned or if someone replies to one of
+> your previous messages.** Ignore general group chatter silently.
+
 ```
 [channel:telegram instance:INSTANCE_UUID chat:CHAT_ID msg:MSG_ID from:SenderName type:dm]
 <actual message text>

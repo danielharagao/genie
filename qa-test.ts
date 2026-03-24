@@ -1,11 +1,22 @@
+/**
+ * qa-test.ts — End-to-End Quality Assurance Suite
+ *
+ * This test suite utilizes Playwright and Node's native HTTP modules to verify:
+ * 1. Health checks on the Omni bridge API backend.
+ * 2. Instance connectivity, status validity, and state checking.
+ * 3. Successful response from the QR code instance endpoint.
+ * 4. Front-end rendering (`connect.html` and proxy) loads correctly without throwing JavaScript execution errors.
+ * 
+ * Executable via: `bun run qa-test.ts`
+ */
 import { chromium } from 'playwright';
 import * as https from 'https';
 import * as http from 'http';
 
-const BASE_URL = 'http://localhost:3333';
-const API_BASE = 'http://localhost:3333/api/v2';
-const API_KEY = 'omni_sk_A0WEAO6RUZUVsmB8VnGWTvfoXkhjt05u';
-const INSTANCE_ID = '81f9747e-fd74-4610-af32-a1ec82374917';
+const BASE_URL = process.env.PROXY_URL ?? 'http://localhost:3333';
+const API_BASE = `${BASE_URL}/api/v2`;
+const API_KEY = process.env.OMNI_API_KEY ?? '';
+const INSTANCE_ID = process.env.DEFAULT_INSTANCE_ID ?? '';
 
 const headers = {
   'x-api-key': API_KEY,
@@ -43,8 +54,8 @@ function fetchJson(url: string): Promise<{ status: number; body: any }> {
 async function main() {
   console.log('=== QA Tests: WhatsApp Connect Page ===\n');
 
-  // Test 2: Health check
-  console.log('[2] Fetching /api/v2/health...');
+  // Test 1: Health check
+  console.log('[1] Fetching /api/v2/health...');
   try {
     const { status, body } = await fetchJson(`${API_BASE}/health`);
     const healthy = body?.status === 'healthy' || body?.status === 'ok';
@@ -59,19 +70,19 @@ async function main() {
     console.log(`    ERROR: ${e.message}`);
   }
 
-  // Test 3: Instance status
-  console.log('[3] Fetching /api/v2/instances/{id}...');
+  // Test 2: Instance status
+  console.log('[2] Fetching /api/v2/instances/{id}...');
   let instanceActive = false;
   let instanceBody: any = null;
   try {
     const { status, body } = await fetchJson(`${API_BASE}/instances/${INSTANCE_ID}`);
     instanceBody = body;
-    instanceActive = body?.isActive === true || body?.status === 'connected' || body?.state === 'open';
+    instanceActive = body?.data?.isActive === true || body?.data?.status === 'connected' || body?.data?.state === 'open';
     const qrVisible = !!(body?.qr || body?.qrCode);
     results.push({
       name: 'Instance endpoint — isActive or QR visible',
       pass: status < 400,
-      details: `HTTP ${status} — isActive=${body?.isActive}, status=${body?.status}, state=${body?.state}, hasQR=${qrVisible} — full: ${JSON.stringify(body).slice(0, 300)}`,
+      details: `HTTP ${status} — isActive=${body?.data?.isActive}, status=${body?.data?.status}, state=${body?.data?.state}, hasQR=${qrVisible} — full: ${JSON.stringify(body).slice(0, 300)}`,
     });
     console.log(`    HTTP ${status}: ${JSON.stringify(body).slice(0, 300)}`);
   } catch (e: any) {
@@ -79,8 +90,8 @@ async function main() {
     console.log(`    ERROR: ${e.message}`);
   }
 
-  // Test 4: QR endpoint
-  console.log('[4] Fetching /api/v2/instances/{id}/qr...');
+  // Test 3: QR endpoint
+  console.log('[3] Fetching /api/v2/instances/{id}/qr...');
   try {
     const { status, body } = await fetchJson(`${API_BASE}/instances/${INSTANCE_ID}/qr`);
     const hasQR = !!(body?.qr || body?.qrCode || body?.data || (typeof body === 'string' && body.length > 10));
@@ -96,7 +107,8 @@ async function main() {
   }
 
   // Tests 1 + 5: Playwright — page load, JS errors, screenshot
-  console.log('[1+5] Launching Playwright browser...');
+  // Tests 4+5: Playwright UI checks
+  console.log('[4+5] Launching Playwright browser...');
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();

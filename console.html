@@ -375,7 +375,7 @@ Licoes aprendidas:
     const [instances, agents, msgs, rules] = await Promise.all([
       apiFetch('/instances'),
       apiFetch('/agents'),
-      apiFetch('/messages?limit=1&countOnly=true'),
+      apiFetch('/messages?limit=100'),
       apiFetch('/access/rules?limit=100'),
     ]);
 
@@ -388,7 +388,7 @@ Licoes aprendidas:
     document.getElementById('d-rules').textContent = rl.length;
 
     // Try to get message count
-    const msgCount = msgs?.total ?? msgs?.count ?? (msgs?.items?.length ?? '--');
+    const msgCount = msgs?.total ?? msgs?.count ?? msgs?.items?.length ?? '--';
     document.getElementById('d-messages').textContent = msgCount;
 
     document.getElementById('dash-instances-tbody').innerHTML = _instances.length
