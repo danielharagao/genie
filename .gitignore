@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment / credentials
+.env
+*.env.local
+
+# Logs
+tmux-client-*.log
+*.log
+
+# Local Claude settings
+.claude/
+
+# Genie internal state (ephemeral)
+.genie/mailbox/
+.genie/agents.json
+
+# Generated artifacts
+qa-screenshot.png
+
+# Lock files (using bun.lock)
+package-lock.json

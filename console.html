@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Genie Console</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d0d0d; --surface: #141414; --surface2: #1c1c1c; --border: #2a2a2a;
+      --accent: #7c3aed; --accent2: #a855f7;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444; --blue: #3b82f6;
+      --text: #e5e5e5; --muted: #6b7280; --sidebar-w: 220px;
+    }
+    body { background:var(--bg); color:var(--text); font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif; display:flex; height:100vh; overflow:hidden; }
+
+    /* SIDEBAR */
+    #sidebar { width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; flex-shrink:0; }
+    .sidebar-logo { padding:20px 18px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+    .logo-icon { width:32px; height:32px; background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; }
+    .sidebar-logo span { font-size:16px; font-weight:700; letter-spacing:-0.3px; }
+    .sidebar-logo small { display:block; font-size:10px; color:var(--muted); letter-spacing:0.5px; }
+    nav { flex:1; padding:12px 8px; }
+    nav a { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:8px; text-decoration:none; color:var(--muted); font-size:14px; font-weight:500; transition:all .15s; cursor:pointer; margin-bottom:2px; }
+    nav a:hover { background:var(--surface2); color:var(--text); }
+    nav a.active { background:rgba(124,58,237,.15); color:var(--accent2); }
+    nav a .nav-icon { font-size:16px; width:20px; text-align:center; }
+    .sidebar-footer { padding:14px; border-top:1px solid var(--border); }
+    .status-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation:pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .sidebar-footer p { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+
+    /* MAIN */
+    #main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+    header { padding:18px 28px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:var(--surface); }
+    header h1 { font-size:18px; font-weight:600; }
+    header p { font-size:13px; color:var(--muted); margin-top:2px; }
+    .header-actions { display:flex; gap:8px; align-items:center; }
+    .btn { padding:7px 14px; border-radius:7px; font-size:13px; font-weight:500; cursor:pointer; border:none; transition:all .15s; }
+    .btn-ghost { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    .btn-ghost:hover { background:var(--surface2); color:var(--text); }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-primary:hover { background:var(--accent2); }
+    .btn-danger { background:rgba(239,68,68,.15); color:var(--red); border:1px solid rgba(239,68,68,.3); }
+    .btn-danger:hover { background:rgba(239,68,68,.25); }
+    .btn-sm { padding:4px 10px; font-size:12px; }
+
+    #content { flex:1; overflow-y:auto; padding:28px; }
+    .section { display:none; }
+    .section.active { display:block; }
+
+    /* CARDS */
+    .cards-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:16px; margin-bottom:28px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    .card-label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px; }
+    .card-value { font-size:28px; font-weight:700; line-height:1; }
+    .card-sub { font-size:12px; color:var(--muted); margin-top:6px; }
+    .card-icon { font-size:22px; margin-bottom:10px; }
+    .accent-purple { color:var(--accent2); }
+    .accent-green { color:var(--green); }
+    .accent-blue { color:var(--blue); }
+    .accent-yellow { color:var(--yellow); }
+
+    /* TABLE */
+    .table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:24px; }
+    .table-header { padding:16px 20px; border-bottom:1px solid var(--border); font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th { text-align:left; padding:10px 20px; color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid var(--border); }
+    td { padding:12px 20px; border-bottom:1px solid var(--border); }
+    tr:last-child td { border-bottom:none; }
+    tr:hover td { background:var(--surface2); }
+
+    .badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+    .badge-green { background:rgba(34,197,94,.15); color:var(--green); }
+    .badge-yellow { background:rgba(234,179,8,.15); color:var(--yellow); }
+    .badge-red { background:rgba(239,68,68,.15); color:var(--red); }
+    .badge-gray { background:rgba(107,114,128,.15); color:var(--muted); }
+    .badge-purple { background:rgba(168,85,247,.15); color:var(--accent2); }
+    .badge-blue { background:rgba(59,130,246,.15); color:var(--blue); }
+
+    /* SKILLS */
+    .skills-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
+    .skill-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; transition:border-color .15s; }
+    .skill-card:hover { border-color:var(--accent); }
+    .skill-card h3 { font-size:14px; font-weight:600; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+    .skill-card p { font-size:12px; color:var(--muted); line-height:1.5; }
+    .skill-cat { font-size:10px; padding:2px 7px; border-radius:4px; background:rgba(124,58,237,.2); color:var(--accent2); }
+
+    /* MEMORY */
+    .memory-block { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px; }
+    .memory-block h3 { font-size:14px; font-weight:600; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+    .memory-block pre { font-size:12px; color:var(--muted); white-space:pre-wrap; line-height:1.6; font-family:'JetBrains Mono','Fira Code',monospace; }
+
+    /* CHANNELS */
+    .channel-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(460px,1fr)); gap:20px; }
+    .channel-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+    .channel-card-header { padding:18px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    .channel-card-header h3 { font-size:15px; font-weight:600; display:flex; align-items:center; gap:10px; }
+    .channel-card-body { padding:20px; }
+
+    .field-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+    .field-row:last-child { border-bottom:none; }
+    .field-label { font-size:13px; color:var(--muted); }
+    .field-value { font-size:13px; font-weight:500; }
+
+    .select-input {
+      background:var(--surface2); border:1px solid var(--border); color:var(--text);
+      padding:5px 10px; border-radius:6px; font-size:12px; cursor:pointer; outline:none;
+    }
+    .select-input:focus { border-color:var(--accent); }
+
+    .rules-section { margin-top:16px; }
+    .rules-section h4 { font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
+    .rule-row { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--surface2); border-radius:8px; margin-bottom:6px; }
+    .rule-row .rule-pattern { flex:1; font-size:13px; font-family:monospace; }
+    .rule-row .rule-reason { font-size:11px; color:var(--muted); flex:1; }
+
+    .add-rule-form { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+    .add-rule-form input, .add-rule-form select {
+      background:var(--surface2); border:1px solid var(--border); color:var(--text);
+      padding:7px 12px; border-radius:7px; font-size:13px; outline:none; flex:1; min-width:120px;
+    }
+    .add-rule-form input:focus, .add-rule-form select:focus { border-color:var(--accent); }
+    .add-rule-form input::placeholder { color:var(--muted); }
+
+    /* QR section inside channel card */
+    .qr-section { text-align:center; padding:20px 0; }
+    .qr-wrapper { background:#fff; border-radius:10px; padding:12px; display:inline-block; margin-bottom:12px; }
+    .qr-wrapper img { display:block; width:200px; height:200px; }
+    .qr-hint { font-size:12px; color:var(--muted); }
+
+    /* EMPTY */
+    .empty { text-align:center; padding:60px 20px; color:var(--muted); }
+    .empty .empty-icon { font-size:40px; margin-bottom:12px; }
+    .empty h3 { font-size:15px; font-weight:500; margin-bottom:6px; color:var(--text); }
+    .empty p { font-size:13px; }
+
+    .spin { animation:spin 1s linear infinite; display:inline-block; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    #content::-webkit-scrollbar { width:6px; }
+    #content::-webkit-scrollbar-track { background:transparent; }
+    #content::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+    .two-col { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    @media (max-width:900px) { .two-col { grid-template-columns:1fr; } .channel-grid { grid-template-columns:1fr; } }
+
+    .toast { position:fixed; bottom:24px; right:24px; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 18px; font-size:13px; z-index:100; transition:opacity .3s; }
+    .toast.success { border-color:var(--green); color:var(--green); }
+    .toast.error { border-color:var(--red); color:var(--red); }
+  </style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">&#x1F9DE;</div>
+    <div><span>Genie</span><small>CONSOLE v1.0</small></div>
+  </div>
+  <nav>
+    <a class="active" data-section="dashboard"><span class="nav-icon">&#x1F3E0;</span> Dashboard</a>
+    <a data-section="agents"><span class="nav-icon">&#x1F916;</span> Agents</a>
+    <a data-section="skills"><span class="nav-icon">&#x2699;&#xFE0F;</span> Skills</a>
+    <a data-section="crons"><span class="nav-icon">&#x23F0;</span> Cron Jobs</a>
+    <a data-section="channels"><span class="nav-icon">&#x1F4F1;</span> Canais</a>
+    <a data-section="memory"><span class="nav-icon">&#x1F9E0;</span> Memory</a>
+  </nav>
+  <div class="sidebar-footer">
+    <p><span class="status-dot"></span> Sistema online</p>
+    <p style="margin-top:6px;font-size:11px;">omni @ localhost:8882</p>
+  </div>
+</aside>
+
+<div id="main">
+  <header>
+    <div>
+      <h1 id="page-title">Dashboard</h1>
+      <p id="page-sub">Visao geral do sistema Genie</p>
+    </div>
+    <div class="header-actions">
+      <span id="last-updated" style="font-size:12px;color:var(--muted)"></span>
+      <button class="btn btn-ghost" onclick="refreshCurrent()">&#x21BB; Atualizar</button>
+    </div>
+  </header>
+
+  <div id="content">
+
+    <!-- DASHBOARD -->
+    <section class="section active" id="s-dashboard">
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-icon">&#x1F916;</div>
+          <div class="card-label">Agents (omni)</div>
+          <div class="card-value accent-green" id="d-agents">--</div>
+          <div class="card-sub">agentes ativos</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">&#x1F4E1;</div>
+          <div class="card-label">Instancias</div>
+          <div class="card-value accent-blue" id="d-instances">--</div>
+          <div class="card-sub">WhatsApp + Telegram</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">&#x1F4AC;</div>
+          <div class="card-label">Mensagens</div>
+          <div class="card-value accent-purple" id="d-messages">--</div>
+          <div class="card-sub">historico total</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">&#x2699;&#xFE0F;</div>
+          <div class="card-label">Skills</div>
+          <div class="card-value accent-yellow">16</div>
+          <div class="card-sub">disponiveis</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">&#x1F512;</div>
+          <div class="card-label">Regras de Acesso</div>
+          <div class="card-value" id="d-rules">--</div>
+          <div class="card-sub">allow + deny</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">&#x1F9E0;</div>
+          <div class="card-label">Memorias</div>
+          <div class="card-value" id="d-memories">1</div>
+          <div class="card-sub">arquivos salvos</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="table-wrap">
+          <div class="table-header">Instancias Ativas</div>
+          <table>
+            <thead><tr><th>Nome</th><th>Canal</th><th>Status</th><th>Ultimo msg</th></tr></thead>
+            <tbody id="dash-instances-tbody"><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <div class="table-header">Regras de Acesso</div>
+          <table>
+            <thead><tr><th>Instancia</th><th>Tipo</th><th>Padrao</th><th>Motivo</th></tr></thead>
+            <tbody id="dash-rules-tbody"><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section class="section" id="s-agents">
+      <div class="two-col" style="margin-bottom:24px">
+        <div class="table-wrap">
+          <div class="table-header">Genie Agents (CLI)</div>
+          <table>
+            <thead><tr><th>Nome</th><th>Status</th><th>Team</th><th>Dir</th></tr></thead>
+            <tbody id="agents-genie-tbody"></tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <div class="table-header">omni Agents</div>
+          <table>
+            <thead><tr><th>Nome</th><th>Tipo</th><th>Provider</th><th>Status</th></tr></thead>
+            <tbody id="agents-omni-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header">Instancias (Channels)</div>
+        <table>
+          <thead><tr><th>Nome</th><th>Canal</th><th>Status</th><th>Access Mode</th><th>Ultimo msg</th></tr></thead>
+          <tbody id="agents-instances-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SKILLS -->
+    <section class="section" id="s-skills">
+      <div class="skills-grid" id="skills-grid"></div>
+    </section>
+
+    <!-- CRON JOBS -->
+    <section class="section" id="s-crons">
+      <div class="empty">
+        <div class="empty-icon">&#x23F0;</div>
+        <h3>Nenhum cron job ativo</h3>
+        <p>Use <code>/schedule</code> ou <code>/loop</code> para criar jobs agendados.</p>
+      </div>
+    </section>
+
+    <!-- CHANNELS -->
+    <section class="section" id="s-channels">
+      <div class="channel-grid" id="channel-grid">
+        <p style="color:var(--muted)">Carregando canais...</p>
+      </div>
+    </section>
+
+    <!-- MEMORY -->
+    <section class="section" id="s-memory">
+      <div class="memory-block">
+        <h3>&#x1F5C2; MEMORY.md &mdash; Indice</h3>
+        <pre>- [telegram-genie-setup](./project_telegram_genie.md)
+  Stack Telegram -> omni -> genie agent funcionando</pre>
+      </div>
+      <div class="memory-block">
+        <h3>&#x1F4CB; project_telegram_genie.md <span class="badge badge-purple" style="font-size:10px">project</span></h3>
+        <pre>Stack completa rodando para Daniel usar Claude via Telegram.
+
+Por que: Daniel queria um assistente pessoal acessivel via mensagem,
+como o OpenClaw mas mais seguro e baseado em ferramentas proprias.
+
+Componentes:
+  - omni (~/omni) -- bridge de mensagens, porta 8882
+  - genie agent "main" (~/genie) -- Claude Code em team "genie"
+  - Telegram bot -- @alladingeniebot
+
+Licoes aprendidas:
+  - Ao matar e respawnar o agente, mensagens na fila podem ser
+    processadas duas vezes -- regra de dedup mitiga isso
+  - omni GenieClient usa teamName em cache -- restart da API
+    necessario apos mudar provider config
+  - WhatsApp nao funciona com numero pessoal -- Telegram correto</pre>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast" style="display:none"></div>
+
+<script>
+  // All API calls use relative paths -- must be served via proxy (port 3333)
+  function apiFetch(path, opts) {
+    return fetch('/api/v2' + path, opts || {}).then(r => r.json()).catch(() => null);
+  }
+
+  function timeAgo(iso) {
+    if (!iso) return '--';
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'agora';
+    if (m < 60) return m + 'm atras';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + 'h atras';
+    return Math.floor(h/24) + 'd atras';
+  }
+
+  function badge(s) {
+    const map = { spawning:['badge-yellow','&#9680; spawning'], online:['badge-green','&#9679; online'], offline:['badge-gray','&#9675; offline'], 'true':['badge-green','&#9679; ativo'], 'false':['badge-gray','&#9675; inativo'] };
+    const [cls, label] = map[String(s)] || ['badge-gray', s];
+    return '<span class="badge ' + cls + '">' + label + '</span>';
+  }
+
+  function toast(msg, type) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast ' + (type || 'success');
+    el.style.display = 'block';
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => { el.style.display = 'none'; el.style.opacity = '1'; }, 300); }, 2500);
+  }
+
+  const GENIE_AGENTS = [
+    { name:'main', status:'spawning', team:'genie', dir:'~/genie' },
+    { name:'researcher-1', status:'offline', team:'--', dir:'~/genie' },
+    { name:'researcher-2', status:'offline', team:'--', dir:'~/genie' },
+    { name:'engineer-html', status:'offline', team:'--', dir:'~/genie' },
+  ];
+
+  // ── INSTANCE NAMES cache ──
+  let _instances = [];
+
+  function instanceName(id) {
+    const inst = _instances.find(i => i.id === id);
+    return inst ? inst.name : id.slice(0,8) + '...';
+  }
+
+  // ── DASHBOARD ──
+  async function loadDashboard() {
+    const [instances, agents, msgs, rules] = await Promise.all([
+      apiFetch('/instances'),
+      apiFetch('/agents'),
+      apiFetch('/messages?limit=1&countOnly=true'),
+      apiFetch('/access/rules?limit=100'),
+    ]);
+
+    _instances = instances?.items || [];
+    const al = agents?.items || [];
+    const rl = rules?.items || [];
+
+    document.getElementById('d-instances').textContent = _instances.length;
+    document.getElementById('d-agents').textContent = al.length;
+    document.getElementById('d-rules').textContent = rl.length;
+
+    // Try to get message count
+    const msgCount = msgs?.total ?? msgs?.count ?? (msgs?.items?.length ?? '--');
+    document.getElementById('d-messages').textContent = msgCount;
+
+    document.getElementById('dash-instances-tbody').innerHTML = _instances.length
+      ? _instances.map(i => '<tr><td><strong>' + i.name + '</strong></td><td><span class="badge badge-purple">' + i.channel + '</span></td><td>' + badge(i.isActive) + '</td><td style="color:var(--muted)">' + timeAgo(i.lastMessageAt) + '</td></tr>').join('')
+      : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Nenhuma instancia</td></tr>';
+
+    document.getElementById('dash-rules-tbody').innerHTML = rl.length
+      ? rl.map(r => '<tr><td style="font-size:11px;color:var(--muted)">' + instanceName(r.instanceId) + '</td><td><span class="badge ' + (r.ruleType === 'allow' ? 'badge-green' : 'badge-red') + '">' + r.ruleType + '</span></td><td style="font-family:monospace;font-size:12px">' + (r.phonePattern || r.platformUserId || '--') + '</td><td style="color:var(--muted);font-size:12px">' + (r.reason || '--') + '</td></tr>').join('')
+      : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Sem regras</td></tr>';
+  }
+
+  // ── AGENTS ──
+  async function loadAgents() {
+    const [instances, omniAgents] = await Promise.all([apiFetch('/instances'), apiFetch('/agents')]);
+    _instances = instances?.items || [];
+
+    document.getElementById('agents-genie-tbody').innerHTML = GENIE_AGENTS
+      .map(a => '<tr><td><strong>' + a.name + '</strong></td><td>' + badge(a.status) + '</td><td>' + a.team + '</td><td style="color:var(--muted);font-size:11px">' + a.dir + '</td></tr>').join('');
+
+    const al = omniAgents?.items || [];
+    document.getElementById('agents-omni-tbody').innerHTML = al.length
+      ? al.map(a => '<tr><td><strong>' + a.name + '</strong></td><td><span class="badge badge-purple">' + a.agentType + '</span></td><td style="color:var(--muted)">' + a.provider + '</td><td>' + badge(a.isActive) + '</td></tr>').join('')
+      : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">--</td></tr>';
+
+    document.getElementById('agents-instances-tbody').innerHTML = _instances.length
+      ? _instances.map(i => '<tr><td><strong>' + i.name + '</strong></td><td><span class="badge badge-purple">' + i.channel + '</span></td><td>' + badge(i.isActive) + '</td><td><span class="badge ' + (i.accessMode === 'allowlist' ? 'badge-green' : i.accessMode === 'blocklist' ? 'badge-yellow' : 'badge-gray') + '">' + (i.accessMode || '--') + '</span></td><td style="color:var(--muted)">' + timeAgo(i.lastMessageAt) + '</td></tr>').join('')
+      : '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">--</td></tr>';
+  }
+
+  // ── SKILLS ──
+  const SKILLS = [
+    {n:'brainstorm',c:'ideacao',d:'Explorar ideias ambiguas interativamente ate virar um wish'},
+    {n:'council',c:'ideacao',d:'10 especialistas criticam arquitetura ou plano'},
+    {n:'dream',c:'automacao',d:'Executar wishes em batch overnight'},
+    {n:'brain',c:'conhecimento',d:'Vault de conhecimento Obsidian-style persistente'},
+    {n:'docs',c:'qualidade',d:'Auditar, gerar e validar documentacao'},
+    {n:'fix',c:'qualidade',d:'Despachar agente de correcao para gaps do /review'},
+    {n:'learn',c:'conhecimento',d:'Diagnosticar e corrigir comportamentos errados'},
+    {n:'report',c:'qualidade',d:'Investigar bugs e criar issue no GitHub'},
+    {n:'review',c:'qualidade',d:'Validar planos ou PRs -- SHIP / FIX-FIRST / BLOCKED'},
+    {n:'refine',c:'prompts',d:'Transformar prompt bruto em prompt estruturado'},
+    {n:'work',c:'execucao',d:'Orquestrar subagentes para executar plano aprovado'},
+    {n:'trace',c:'qualidade',d:'Investigar issues desconhecidos e reportar causa raiz'},
+    {n:'wish',c:'planejamento',d:'Converter ideia em plano com criterios de aceite'},
+    {n:'genie',c:'orquestracao',d:'Transformar sessao em orquestrador Genie completo'},
+    {n:'schedule',c:'automacao',d:'Criar agentes remotos com cron schedule'},
+    {n:'loop',c:'automacao',d:'Rodar prompt ou comando em intervalo recorrente'},
+  ];
+
+  function loadSkills() {
+    document.getElementById('skills-grid').innerHTML = SKILLS.map(s =>
+      '<div class="skill-card"><h3>/' + s.n + ' <span class="skill-cat">' + s.c + '</span></h3><p>' + s.d + '</p></div>'
+    ).join('');
+  }
+
+  // ── CHANNELS ──
+  async function loadChannels() {
+    const [instances, rules] = await Promise.all([apiFetch('/instances'), apiFetch('/access/rules?limit=200')]);
+    _instances = instances?.items || [];
+    const allRules = rules?.items || [];
+
+    const grid = document.getElementById('channel-grid');
+    if (!_instances.length) {
+      grid.innerHTML = '<p style="color:var(--muted)">Nenhuma instancia encontrada.</p>';
+      return;
+    }
+
+    grid.innerHTML = _instances.map(inst => {
+      const instRules = allRules.filter(r => r.instanceId === inst.id);
+      const isWA = inst.channel === 'whatsapp-baileys' || inst.channel === 'whatsapp';
+      const isTG = inst.channel === 'telegram';
+      const channelIcon = isWA ? '&#x1F4F1;' : isTG ? '&#x2708;' : '&#x1F4E1;';
+      const channelLabel = isWA ? 'WhatsApp' : isTG ? 'Telegram' : inst.channel;
+
+      const rulesHtml = instRules.map(r =>
+        '<div class="rule-row" id="rule-' + r.id + '">' +
+        '<span class="badge ' + (r.ruleType === 'allow' ? 'badge-green' : 'badge-red') + '">' + r.ruleType + '</span>' +
+        '<span class="rule-pattern">' + (r.phonePattern || r.platformUserId || '*') + '</span>' +
+        '<span class="rule-reason">' + (r.reason || '') + '</span>' +
+        '<button class="btn btn-danger btn-sm" onclick="deleteRule(\'' + r.id + '\')">&#x2715;</button>' +
+        '</div>'
+      ).join('') || '<p style="color:var(--muted);font-size:12px;padding:8px 0">Sem regras configuradas.</p>';
+
+      // Connection section for WhatsApp
+      const qrHtml = isWA ? `
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <span style="font-size:13px;font-weight:600">Conexao WhatsApp</span>
+            <button class="btn btn-ghost btn-sm" onclick="checkWAStatus('${inst.id}')">&#x21BB; Atualizar</button>
+          </div>
+          <div id="wa-status-${inst.id}" style="font-size:12px;color:var(--muted);margin-bottom:10px">Verificando...</div>
+          <div id="wa-actions-${inst.id}" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
+          <div id="wa-qr-${inst.id}" style="display:none" class="qr-section">
+            <div class="qr-wrapper"><img id="wa-qr-img-${inst.id}" src="" width="200" height="200" alt="QR"/></div>
+            <p class="qr-hint">Abra WhatsApp &rarr; Dispositivos vinculados &rarr; Vincular dispositivo</p>
+            <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="refreshQR('${inst.id}')">&#x21BB; Novo QR</button>
+          </div>
+        </div>` : '';
+
+      return `
+        <div class="channel-card">
+          <div class="channel-card-header">
+            <h3>${channelIcon} ${inst.name} <span class="badge badge-purple" style="font-size:11px">${channelLabel}</span></h3>
+            ${badge(inst.isActive)}
+          </div>
+          <div class="channel-card-body">
+            <div class="field-row">
+              <span class="field-label">Access Mode</span>
+              <select class="select-input" onchange="updateAccessMode('${inst.id}', this.value)">
+                <option value="disabled" ${inst.accessMode === 'disabled' ? 'selected' : ''}>disabled (todos)</option>
+                <option value="blocklist" ${inst.accessMode === 'blocklist' ? 'selected' : ''}>blocklist (bloquear selecionados)</option>
+                <option value="allowlist" ${inst.accessMode === 'allowlist' ? 'selected' : ''}>allowlist (permitir selecionados)</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <span class="field-label">Trigger Mode</span>
+              <span class="field-value" style="color:var(--muted)">${inst.triggerMode || '--'}</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">Owner</span>
+              <span class="field-value" style="font-size:12px;color:var(--muted)">${inst.ownerIdentifier || '--'}</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">Ultimo msg</span>
+              <span class="field-value" style="color:var(--muted)">${timeAgo(inst.lastMessageAt)}</span>
+            </div>
+
+            <div class="rules-section">
+              <h4>Regras de acesso (${instRules.length})</h4>
+              <div id="rules-${inst.id}">${rulesHtml}</div>
+              <div class="add-rule-form">
+                <input type="text" id="rule-pattern-${inst.id}" placeholder="${isWA ? 'numero ex: 5511999...' : 'chat ID ex: 5341698086'}" />
+                <select id="rule-type-${inst.id}">
+                  <option value="allow">allow</option>
+                  <option value="deny">deny</option>
+                </select>
+                <input type="text" id="rule-reason-${inst.id}" placeholder="motivo (opcional)" style="flex:1.5" />
+                <button class="btn btn-primary btn-sm" onclick="addRule('${inst.id}', '${isWA ? 'phone' : 'platform'}')">+ Adicionar</button>
+              </div>
+            </div>
+            ${qrHtml}
+          </div>
+        </div>`;
+    }).join('');
+
+    // Auto-check WA status for each WA instance
+    _instances.filter(i => i.channel === 'whatsapp-baileys' || i.channel === 'whatsapp')
+      .forEach(i => setTimeout(() => checkWAStatus(i.id), 300));
+  }
+
+  async function updateAccessMode(instanceId, mode) {
+    const res = await apiFetch('/instances/' + instanceId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessMode: mode })
+    });
+    if (res?.data?.accessMode === mode) {
+      toast('Access mode atualizado para ' + mode);
+    } else {
+      toast('Erro ao atualizar access mode', 'error');
+    }
+  }
+
+  async function addRule(instanceId, patternType) {
+    const patternEl = document.getElementById('rule-pattern-' + instanceId);
+    const typeEl = document.getElementById('rule-type-' + instanceId);
+    const reasonEl = document.getElementById('rule-reason-' + instanceId);
+    const pattern = patternEl.value.trim();
+    if (!pattern) { toast('Informe o numero ou ID', 'error'); return; }
+
+    const body = {
+      instanceId,
+      ruleType: typeEl.value,
+      reason: reasonEl.value.trim() || undefined,
+      priority: typeEl.value === 'allow' ? 10 : 1,
+      action: typeEl.value === 'allow' ? 'allow' : 'silent_block',
+    };
+    if (patternType === 'phone') body.phonePattern = pattern;
+    else body.platformUserId = pattern;
+
+    const res = await apiFetch('/access/rules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res?.data?.id) {
+      toast('Regra adicionada!');
+      patternEl.value = '';
+      reasonEl.value = '';
+      loadChannels();
+    } else {
+      toast('Erro: ' + (res?.error?.message || 'desconhecido'), 'error');
+    }
+  }
+
+  async function deleteRule(ruleId) {
+    const res = await apiFetch('/access/rules/' + ruleId, { method: 'DELETE' });
+    if (res?.data || res === null || res?.message) {
+      toast('Regra removida');
+      loadChannels();
+    } else if (res?.error) {
+      toast('Erro: ' + res.error.message, 'error');
+    } else {
+      toast('Regra removida');
+      loadChannels();
+    }
+  }
+
+  async function checkWAStatus(instanceId) {
+    const statusEl = document.getElementById('wa-status-' + instanceId);
+    const actionsEl = document.getElementById('wa-actions-' + instanceId);
+    const qrEl = document.getElementById('wa-qr-' + instanceId);
+    if (statusEl) statusEl.innerHTML = '<span style="color:var(--muted)">Verificando...</span>';
+
+    const res = await apiFetch('/instances/' + instanceId + '/status');
+    const connected = res?.data?.isConnected;
+    const state = res?.data?.connectionState || (connected ? 'open' : 'close');
+
+    if (connected) {
+      statusEl.innerHTML = '<span class="badge badge-green">&#9679; Conectado</span> <span style="color:var(--muted);font-size:11px">estado: ' + state + '</span>';
+      qrEl.style.display = 'none';
+      actionsEl.innerHTML =
+        '<button class="btn btn-ghost btn-sm" onclick="waAction(\'' + instanceId + '\',\'disconnect\')">&#x23FB; Desconectar</button>' +
+        '<button class="btn btn-danger btn-sm" onclick="waAction(\'' + instanceId + '\',\'logout\')">&#x1F512; Logout (apagar sessao)</button>';
+    } else {
+      statusEl.innerHTML = '<span class="badge badge-red">&#9675; Desconectado</span>';
+      actionsEl.innerHTML =
+        '<button class="btn btn-primary btn-sm" onclick="waAction(\'' + instanceId + '\',\'restart\')">&#x25B6; Reconectar</button>' +
+        '<button class="btn btn-ghost btn-sm" onclick="waAction(\'' + instanceId + '\',\'restart-newqr\')">&#x25B6; Reconectar (novo QR)</button>';
+      const img = document.getElementById('wa-qr-img-' + instanceId);
+      img.src = '/qr-image/' + instanceId + '?t=' + Date.now();
+      qrEl.style.display = 'block';
+    }
+  }
+
+  async function waAction(instanceId, action) {
+    const actionsEl = document.getElementById('wa-actions-' + instanceId);
+    actionsEl.innerHTML = '<span style="color:var(--muted);font-size:12px">Executando...</span>';
+
+    if (action === 'disconnect') {
+      const res = await apiFetch('/instances/' + instanceId + '/disconnect', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      toast(res?.success ? 'Desconectado!' : 'Erro ao desconectar', res?.success ? 'success' : 'error');
+    } else if (action === 'logout') {
+      if (!confirm('Logout apaga a sessao do WhatsApp. Vai precisar escanear o QR de novo. Confirmar?')) { checkWAStatus(instanceId); return; }
+      const res = await apiFetch('/instances/' + instanceId + '/logout', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      toast('Logout realizado');
+    } else if (action === 'restart') {
+      const res = await apiFetch('/instances/' + instanceId + '/restart', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ forceNewQr: false }) });
+      toast('Reconectando...');
+    } else if (action === 'restart-newqr') {
+      const res = await apiFetch('/instances/' + instanceId + '/restart', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ forceNewQr: true }) });
+      toast('Gerando novo QR...');
+    }
+    setTimeout(() => checkWAStatus(instanceId), 2000);
+  }
+
+  async function refreshQR(instanceId) {
+    const img = document.getElementById('wa-qr-img-' + instanceId);
+    img.src = '/qr-image/' + instanceId + '?t=' + Date.now();
+  }
+
+  // ── NAVIGATION ──
+  const pages = {
+    dashboard: { title:'Dashboard', sub:'Visao geral do sistema Genie', load:loadDashboard },
+    agents:    { title:'Agents', sub:'Genie CLI agents, omni agents e instancias', load:loadAgents },
+    skills:    { title:'Skills', sub:'Todas as skills disponiveis', load:loadSkills },
+    crons:     { title:'Cron Jobs', sub:'Jobs agendados', load:()=>{} },
+    channels:  { title:'Canais', sub:'Configuracao de WhatsApp, Telegram e filtro de numeros', load:loadChannels },
+    memory:    { title:'Memory', sub:'Arquivos de memoria persistente', load:()=>{} },
+  };
+
+  document.querySelectorAll('nav a').forEach(link => {
+    link.addEventListener('click', () => {
+      document.querySelectorAll('nav a').forEach(l => l.classList.remove('active'));
+      link.classList.add('active');
+      document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+      const s = link.dataset.section;
+      document.getElementById('s-' + s).classList.add('active');
+      document.getElementById('page-title').textContent = pages[s].title;
+      document.getElementById('page-sub').textContent = pages[s].sub;
+      pages[s].load();
+      updateTs();
+    });
+  });
+
+  function updateTs() {
+    document.getElementById('last-updated').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR');
+  }
+
+  function refreshCurrent() {
+    const btn = document.querySelector('.btn-ghost');
+    btn.innerHTML = '<span class="spin">&#x21BB;</span>';
+    btn.disabled = true;
+    const s = document.querySelector('nav a.active').dataset.section;
+    Promise.resolve(pages[s].load()).then(() => { updateTs(); btn.innerHTML = '&#x21BB; Atualizar'; btn.disabled = false; });
+  }
+
+  // ── INIT ──
+  loadDashboard();
+  loadSkills();
+  updateTs();
+  setInterval(() => {
+    const s = document.querySelector('nav a.active').dataset.section;
+    pages[s].load();
+    updateTs();
+  }, 30000);
+</script>
+</body>
+</html>

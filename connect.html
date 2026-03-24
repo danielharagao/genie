@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Genie — Connect WhatsApp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f0f;
+      color: #f0f0f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 48px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .logo {
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 40px;
+    }
+
+    .qr-wrapper {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      display: inline-block;
+      margin-bottom: 24px;
+      min-width: 260px;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qr-canvas { display: block; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 24px;
+    }
+
+    .status.loading  { background: #1e293b; color: #94a3b8; }
+    .status.waiting  { background: #1c1c1c; color: #f59e0b; }
+    .status.connected { background: #052e16; color: #22c55e; }
+    .status.error    { background: #2d0a0a; color: #ef4444; }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dot.pulse {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .instructions {
+      text-align: left;
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 10px;
+      padding: 20px;
+      font-size: 14px;
+      color: #aaa;
+      line-height: 1.8;
+    }
+
+    .instructions ol { padding-left: 20px; }
+    .instructions li { margin-bottom: 4px; }
+    .instructions strong { color: #ddd; }
+
+    .refresh-btn {
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 16px;
+      width: 100%;
+      transition: background 0.2s;
+    }
+
+    .refresh-btn:hover { background: #6d28d9; }
+
+    .expires {
+      font-size: 12px;
+      color: #444;
+      margin-top: 12px;
+    }
+
+    .success-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+    }
+
+    .connected-msg {
+      font-size: 20px;
+      font-weight: 600;
+      color: #22c55e;
+      margin-bottom: 8px;
+    }
+
+    .connected-sub {
+      color: #666;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">Genie</div>
+    <div class="subtitle">Connect WhatsApp to your AI agent</div>
+
+    <div id="status" class="status loading">
+      <div class="dot pulse"></div>
+      <span>Connecting to omni...</span>
+    </div>
+
+    <div id="qr-section">
+      <div class="qr-wrapper">
+        <img id="qr-img" src="/qr-image.png" width="240" height="240" alt="QR Code" onerror="this.style.display='none'" onload="this.style.display='block'">
+      </div>
+      <div class="expires" id="expires-text"></div>
+      <button class="refresh-btn" onclick="fetchQR()">↻ Refresh QR Code</button>
+      <button class="refresh-btn" style="background:#1e293b;margin-top:8px" onclick="restartAndFetch()">⟳ Force New QR (if expired)</button>
+    </div>
+
+    <div id="connected-section" style="display:none">
+      <div class="success-icon">✅</div>
+      <div class="connected-msg">WhatsApp Connected!</div>
+      <div class="connected-sub">Your messages will now be routed to Genie.</div>
+    </div>
+
+    <br>
+    <div class="instructions">
+      <ol>
+        <li>Open <strong>WhatsApp</strong> on your phone</li>
+        <li>Go to <strong>Settings → Linked Devices</strong></li>
+        <li>Tap <strong>Link a Device</strong></li>
+        <li>Scan the QR code above</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api/v2'
+    const API_KEY = 'omni_sk_A0WEAO6RUZUVsmB8VnGWTvfoXkhjt05u'
+    const INSTANCE_ID = '81f9747e-fd74-4610-af32-a1ec82374917'
+
+    const headers = { 'x-api-key': API_KEY }
+
+    function setStatus(type, text) {
+      const el = document.getElementById('status')
+      el.className = 'status ' + type
+      el.innerHTML = `<div class="dot ${type === 'connected' ? '' : 'pulse'}"></div><span>${text}</span>`
+    }
+
+    async function fetchQR() {
+      setStatus('loading', 'Fetching QR code...')
+      try {
+        // Check if QR is available
+        const res = await fetch(`${API}/instances/${INSTANCE_ID}/qr`, { headers })
+        const json = await res.json()
+
+        if (json.data?.qr) {
+          // Reload the server-side generated QR image (cache-busted)
+          const img = document.getElementById('qr-img')
+          img.src = '/qr-image.png?t=' + Date.now()
+          setStatus('waiting', 'Waiting for scan...')
+
+          if (json.data.expiresAt) {
+            const exp = new Date(json.data.expiresAt)
+            document.getElementById('expires-text').textContent =
+              `QR expires at ${exp.toLocaleTimeString()}`
+          }
+        } else {
+          setStatus('error', 'QR not available — retrying...')
+          setTimeout(fetchQR, 3000)
+        }
+      } catch (e) {
+        setStatus('error', 'Cannot reach omni API')
+        setTimeout(fetchQR, 5000)
+      }
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch(`${API}/instances/${INSTANCE_ID}/status`, { headers })
+        const json = await res.json()
+        const connected = json.data?.isConnected === true
+
+        if (connected) {
+          document.getElementById('qr-section').style.display = 'none'
+          document.getElementById('connected-section').style.display = 'block'
+          setStatus('connected', 'Connected')
+          return true
+        }
+      } catch (e) {}
+      return false
+    }
+
+    async function restartAndFetch() {
+      setStatus('loading', 'Restarting connection...')
+      try {
+        await fetch(`${API}/instances/${INSTANCE_ID}/restart`, {
+          method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ forceNewQr: true })
+        })
+        setTimeout(fetchQR, 5000)
+      } catch (e) {
+        setStatus('error', 'Restart failed')
+      }
+    }
+
+    async function poll() {
+      const connected = await checkStatus()
+      if (!connected) {
+        setTimeout(poll, 4000)
+      }
+    }
+
+    // Init
+    fetchQR()
+    poll()
+
+    // Auto-refresh QR every 55 seconds (before expiry)
+    setInterval(() => {
+      checkStatus().then(connected => {
+        if (!connected) fetchQR()
+      })
+    }, 55000)
+  </script>
+</body>
+</html>
